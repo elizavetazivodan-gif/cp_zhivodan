@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTheme } from '../theme';
 import cat from '../assets/cat-exclamation.png';
+import { validateRegistration } from '../api';
 
 export const GREEN = '#108B6B';
 export const DARK = '#094036';
@@ -95,7 +96,7 @@ export function MPage({ children, overlap }: { children: React.ReactNode; overla
   const mainRef = useRef<HTMLElement>(null);
   useScrollReveal(mainRef);
   return (
-    <div style={{ backgroundColor: GREEN, minHeight: '100vh', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ backgroundColor: GREEN, minHeight: '100dvh', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
       <style>{FONTS}</style>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '16px 0 18px' }}>
@@ -351,18 +352,30 @@ export function MobileRegistrationModal({
   confirmText,
   thanks,
   onClose,
+  onSubmitData,
+  isIdeaMode = false,
 }: {
   title: string;
   confirmText: string;
   thanks: string;
   onClose: () => void;
+  onSubmitData?: (data: { name: string; group: string; phone: string; idea?: string }) => Promise<void>;
+  isIdeaMode?: boolean;
 }) {
   const [name, setName] = useState('');
   const [group, setGroup] = useState('');
   const [phone, setPhone] = useState('');
+  const [idea, setIdea] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [sent, setSent] = useState(false);
-  const canSubmit = name.trim() !== '' && group.trim() !== '' && phone.trim() !== '' && confirmed;
+  const [loading, setLoading] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [apiError, setApiError] = useState('');
+
+  const regErrors = isIdeaMode ? {} : validateRegistration(name, group, phone);
+  const ideaError = isIdeaMode && idea.trim().length < 10 ? 'Опишіть ідею детальніше (мінімум 10 символів)' : undefined;
+  const hasErrors = Boolean(regErrors.name || regErrors.group || regErrors.phone || ideaError);
+  const canSubmit = confirmed && !hasErrors && !loading;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -371,6 +384,25 @@ export function MobileRegistrationModal({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (!canSubmit) return;
+
+    try {
+      setLoading(true);
+      setApiError('');
+      if (onSubmitData) {
+        await onSubmitData({ name: name.trim(), group: group.trim().toUpperCase(), phone: phone.trim(), idea: idea.trim() });
+      }
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося зберегти дані. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return createPortal(
     <div
@@ -381,7 +413,7 @@ export function MobileRegistrationModal({
         position: 'fixed',
         inset: 0,
         zIndex: 100,
-        backgroundColor: 'rgba(6, 35, 28, 0.6)',
+        backgroundColor: 'rgba(6, 35, 28, 0.72)',
         overflowY: 'auto',
         display: 'flex',
         justifyContent: 'center',
@@ -435,19 +467,50 @@ export function MobileRegistrationModal({
             ✕
           </button>
 
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (canSubmit) setSent(true);
-            }}
-          >
+          <form onSubmit={handleSubmit}>
             <fieldset
-              disabled={sent}
-              style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16, opacity: sent ? 0.6 : 1 }}
+              disabled={sent || loading}
+              style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14, opacity: sent ? 0.6 : 1 }}
             >
-              <Field label="ПІБ для реєстрації" value={name} onChange={setName} />
-              <Field label="Назва групи у форматі “ХХХ-ХХХ”" value={group} onChange={setGroup} />
-              <Field label="Номер телефону для зворотного зв’язку" type="tel" value={phone} onChange={setPhone} />
+              {isIdeaMode ? (
+                <>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <span style={{ ...smallUnb, fontSize: 13 }}>Опиши свою ідею або пропозицію</span>
+                    <textarea
+                      rows={4}
+                      value={idea}
+                      onChange={(e) => setIdea(e.target.value)}
+                      placeholder="Напиши тут свою пропозицію..."
+                      style={{
+                        ...inputStyle,
+                        height: 'auto',
+                        minHeight: 110,
+                        borderRadius: 24,
+                        padding: '14px 18px',
+                        resize: 'vertical',
+                        fontSize: 14,
+                      }}
+                    />
+                    {touched && ideaError && <span style={{ color: '#FCA5A5', fontSize: 12, fontFamily: ONEST }}>{ideaError}</span>}
+                  </label>
+                  <Field label="Контакт для зворотного зв’язку (необов’язково)" value={phone} onChange={setPhone} />
+                </>
+              ) : (
+                <>
+                  <div>
+                    <Field label="ПІБ для реєстрації" value={name} onChange={setName} />
+                    {touched && regErrors.name && <span style={{ color: '#FCA5A5', fontSize: 12, fontFamily: ONEST }}>{regErrors.name}</span>}
+                  </div>
+                  <div>
+                    <Field label="Назва групи у форматі “ХХХ-ХХХ”" value={group} onChange={setGroup} />
+                    {touched && regErrors.group && <span style={{ color: '#FCA5A5', fontSize: 12, fontFamily: ONEST }}>{regErrors.group}</span>}
+                  </div>
+                  <div>
+                    <Field label="Номер телефону для зворотного зв’язку" type="tel" value={phone} onChange={setPhone} />
+                    {touched && regErrors.phone && <span style={{ color: '#FCA5A5', fontSize: 12, fontFamily: ONEST }}>{regErrors.phone}</span>}
+                  </div>
+                </>
+              )}
 
               <button
                 type="button"
@@ -490,10 +553,12 @@ export function MobileRegistrationModal({
                 <span>{confirmText}</span>
               </button>
 
+              {apiError && <p style={{ margin: 0, color: '#FCA5A5', fontSize: 13, textAlign: 'center', fontFamily: ONEST }}>{apiError}</p>}
+
               {!sent && (
                 <button
                   type="submit"
-                  disabled={!canSubmit}
+                  onClick={() => setTouched(true)}
                   style={{
                     alignSelf: 'center',
                     width: '100%',
@@ -504,13 +569,13 @@ export function MobileRegistrationModal({
                     backgroundColor: GREEN,
                     color: MINT,
                     cursor: canSubmit ? 'pointer' : 'not-allowed',
-                    opacity: canSubmit ? 1 : 0.5,
+                    opacity: canSubmit ? 1 : 0.55,
                     fontFamily: UNBOUNDED,
                     fontWeight: 500,
                     fontSize: 16,
                   }}
                 >
-                  НАДІСЛАТИ
+                  {loading ? 'НАДСИЛАННЯ...' : 'НАДІСЛАТИ'}
                 </button>
               )}
             </fieldset>
@@ -518,9 +583,18 @@ export function MobileRegistrationModal({
         </div>
 
         {sent && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <img src={cat} alt="Котик зі знаком оклику" style={{ width: '40%', flexShrink: 0, objectFit: 'contain' }} />
-            <p style={{ margin: 0, flex: 1, textAlign: 'center', fontFamily: UNBOUNDED, fontWeight: 700, fontSize: 14, lineHeight: 1.4, color: MINT }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 12,
+              backgroundColor: DARK,
+              borderRadius: 28,
+              padding: '14px 16px',
+            }}
+          >
+            <img src={cat} alt="Котик зі знаком оклику" style={{ width: 96, flexShrink: 0, objectFit: 'contain' }} />
+            <p style={{ margin: 0, flex: 1, textAlign: 'left', fontFamily: UNBOUNDED, fontWeight: 700, fontSize: 13, lineHeight: 1.4, color: MINT }}>
               {thanks}
             </p>
           </div>
@@ -531,7 +605,7 @@ export function MobileRegistrationModal({
   );
 }
 
-/* кінцівка форм «Дякуємо» з котиком (для сторінок без модалки) */
+/* кінцівка форм «Дякуємо» з котиком */
 export function ThanksCat({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -541,10 +615,7 @@ export function ThanksCat({ children }: { children: React.ReactNode }) {
   );
 }
 
-
-/* елементи, що повторюють макет */
-
-/* овальне фото із зеленим півмісяцем збоку (геометрія як на десктопі) */
+/* овальне фото із зеленим півмісяцем збоку */
 export function OvalPhoto({
   src,
   alt,
@@ -579,7 +650,7 @@ export function OvalPhoto({
   );
 }
 
-/* смужка соцмереж */
+/* смужка соцмереж: зелена капсула, пігулки на всю її висоту */
 export function SocialBar({ links }: { links: { instagram: string; youtube: string; tiktok: string } }) {
   const pill = (href: string, label: string, bg: string, glyph: React.ReactNode) => (
     <a

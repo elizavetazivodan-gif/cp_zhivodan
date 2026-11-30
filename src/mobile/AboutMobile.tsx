@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import org1 from '../assets/org1.jpg';
 import org2 from '../assets/org2.jpg';
+import { sendProposal } from '../api';
 import {
-  MPage, Btn, OvalPhoto, TgTag, MobileRegistrationModal, useDark,
+  MPage, OvalPhoto, TgTag, MobileRegistrationModal, useDark,
   hStyle, pStyle, GREEN, DARK, MINT, NIGHT, UNBOUNDED,
 } from './kit';
 
@@ -112,7 +113,7 @@ export default function AboutMobile({
 
       <OvalPhoto src={org1} alt="Студенти" align="left" greenW={513} photoW={476} />
 
-      {/* плашка Email: виходить з лівого краю, як у макеті */}
+      {/* плашка еmail */}
       <div
         style={{
           margin: '0 0 0 -16px',
@@ -247,6 +248,12 @@ export default function AboutMobile({
           title="Форма реєстрації в «ОСМ»"
           confirmText="Я підтверджую надсилання своєї реєстраційної форми в «ОСМ»"
           thanks="Дякуємо за реєстрацію! Незабаром твою форму обов’язково опрацює адміністратор"
+          onSubmitData={async ({ name, group, phone }) => {
+            await sendProposal({
+              ideaText: `Заявка на вступ до ОСМ: ${name.trim()} (${group.trim().toUpperCase()})`,
+              contactInfo: phone.trim(),
+            });
+          }}
           onClose={() => setOpenModal(false)}
         />
       )}

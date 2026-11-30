@@ -7,6 +7,7 @@ import fund4 from '../assets/fund4.png';
 import fund5 from '../assets/fund5.png';
 import archive from '../assets/archive-shelter.jpg';
 import hero from '../assets/horses.jpg';
+import { sendApplication } from '../api';
 import {
   MPage, Pill, Btn, Frame, Hero, OvalPhoto, MobileRegistrationModal,
   hStyle, pStyle, GREEN, UNBOUNDED, ONEST,
@@ -80,7 +81,6 @@ export default function VolunteeringMobile() {
               flexDirection: 'column',
               alignItems: 'flex-start',
               gap: 10,
-              /* непарний останній фонд стоїть по центру рядка */
               ...(FUNDS.length % 2 === 1 && i === FUNDS.length - 1
                 ? { gridColumn: '1 / -1', justifySelf: 'center', width: 'calc((100% - 14px) / 2)' }
                 : {}),
@@ -150,6 +150,14 @@ export default function VolunteeringMobile() {
           title={`Форма реєстрації на ініціативу «${INITIATIVE_NAME}»`}
           confirmText={`Я підтверджую надсилання своєї реєстраційної форми на ініціативу «${INITIATIVE_NAME}»`}
           thanks="Дякуємо за реєстрацію! Незабаром твою форму обов’язково опрацює адміністратор"
+          onSubmitData={async ({ name, group, phone }) => {
+            await sendApplication({
+              announcementId: 1,
+              studentFullName: name,
+              group,
+              contact: phone,
+            });
+          }}
           onClose={() => setOpenModal(false)}
         />
       )}

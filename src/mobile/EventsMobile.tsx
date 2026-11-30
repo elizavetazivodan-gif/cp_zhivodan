@@ -4,6 +4,7 @@ import event2 from '../assets/event2.jpg';
 import archive1 from '../assets/archive1.jpg';
 import archive2 from '../assets/archive2.jpg';
 import hero from '../assets/hero.png';
+import { sendApplication } from '../api';
 import { MPage, Pill, Btn, Frame, Hero, OvalPhoto, MobileRegistrationModal, hStyle, pStyle } from './kit';
 
 const EVENTS = [
@@ -81,6 +82,14 @@ export default function EventsMobile() {
           title={`Форма реєстрації на «${EVENTS[openEvent].name}»`}
           confirmText={`Я підтверджую надсилання своєї реєстраційної форми на подію «${EVENTS[openEvent].name}»`}
           thanks="Дякуємо за реєстрацію! Незабаром твою форму обов’язково опрацює адміністратор"
+          onSubmitData={async ({ name, group, phone }) => {
+            await sendApplication({
+              announcementId: openEvent + 1,
+              studentFullName: name,
+              group,
+              contact: phone,
+            });
+          }}
           onClose={() => setOpenEvent(null)}
         />
       )}

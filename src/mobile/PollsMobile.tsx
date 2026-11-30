@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MPage, Pill, RadioRow, ThanksCat, smallUnb, GREEN, DARK, MINT, UNBOUNDED } from './kit';
+import { fetchPolls, sendVote, sendPollResponse } from '../api';
 
 type Question = {
   id: string;
@@ -11,22 +12,70 @@ type Question = {
 export default function PollsMobile({ questions, scale }: { questions: Question[]; scale: string[] }) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [activePollId, setActivePollId] = useState<number | null>(null);
+
   const pick = (key: string, value: string) => setAnswers((a) => ({ ...a, [key]: value }));
-  const allAnswered = questions.every((q) => Boolean(answers[q.id]));
+  const allAnswered = questions.every((q) => Boolean(answers[q.id])) && !loading;
+
+  useEffect(() => {
+    let mounted = true;
+    fetchPolls()
+      .then((list: any[]) => {
+        if (!mounted || !Array.isArray(list)) return;
+        const active = list.find((p) => p.isActive ?? p.IsActive) ?? list[0];
+        if (active) setActivePollId(active.id ?? active.Id ?? null);
+      })
+      .catch(() => {
+        // якщо опитування в БД немає, спробуємо використати id = 1 як запасний варіант
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!allAnswered) return;
+
+    const pollId = activePollId ?? 1;
+
+    try {
+      setLoading(true);
+      setApiError('');
+
+      const formattedAnswers: Record<string, string> = {};
+      questions.forEach((q) => {
+        const val = answers[q.id];
+        const optLabel = q.options?.find((o) => o.id === val)?.label;
+        formattedAnswers[q.text] = optLabel ?? val;
+      });
+
+      const firstScaleVal = questions.find((q) => q.kind === 'scale');
+      const optionIndex = firstScaleVal ? Number(answers[firstScaleVal.id]) || 1 : 1;
+
+      await sendVote(pollId, optionIndex);
+      await sendPollResponse(pollId, formattedAnswers);
+
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося надіслати відповіді. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <MPage>
       <Pill>Активне одне анонімне опитування</Pill>
 
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (allAnswered) setSent(true);
-        }}
+        onSubmit={handleSubmit}
         style={{ backgroundColor: DARK, color: MINT, borderRadius: 40, padding: '30px 22px' }}
       >
         <fieldset
-          disabled={sent}
+          disabled={sent || loading}
           style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 24, opacity: sent ? 0.6 : 1 }}
         >
           <p style={{ ...smallUnb, margin: 0 }}>Постав оцінку від 5 до 1, де 5 - найвищий рівень</p>
@@ -61,6 +110,12 @@ export default function PollsMobile({ questions, scale }: { questions: Question[
             </div>
           ))}
 
+          {apiError && (
+            <p style={{ margin: 0, color: '#FCA5A5', fontSize: 13, textAlign: 'center', fontFamily: UNBOUNDED }}>
+              {apiError}
+            </p>
+          )}
+
           {!sent && (
             <button
               type="submit"
@@ -80,7 +135,7 @@ export default function PollsMobile({ questions, scale }: { questions: Question[
                 fontSize: 16,
               }}
             >
-              НАДІСЛАТИ
+              {loading ? 'ЧЕКАЙ...' : 'НАДІСЛАТИ'}
             </button>
           )}
         </fieldset>

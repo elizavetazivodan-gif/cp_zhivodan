@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import cat1 from '../assets/cat1.png';
 import cat2 from '../assets/cat2.png';
 import hero from '../assets/group.png';
+import { sendProposal } from '../api';
 import { MPage, Pill, Btn, Hero, MobileRegistrationModal, hStyle, pStyle, GREEN, MINT, UNBOUNDED } from './kit';
 
 const title: React.CSSProperties = { ...hStyle, fontWeight: 500, fontSize: 20 };
@@ -82,9 +83,13 @@ export default function ProposalsMobile() {
 
       {openModal && (
         <MobileRegistrationModal
+          isIdeaMode
           title="Форма для твоєї ідеї"
           confirmText="Я підтверджую надсилання своєї форми з ідеєю"
           thanks="Дякуємо за ідею! Незабаром твою форму обов’язково опрацює адміністратор"
+          onSubmitData={async ({ idea, phone }) => {
+            await sendProposal({ ideaText: idea || '', contactInfo: phone || null });
+          }}
           onClose={() => setOpenModal(false)}
         />
       )}

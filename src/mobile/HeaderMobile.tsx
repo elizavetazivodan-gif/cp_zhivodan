@@ -14,7 +14,6 @@ const BAR_KEY = 'header-bar-index';
 
 const KEEP_OPEN_ON_NAVIGATE = true;
 
-/* як на десктопі */
 const BAR_EXTRA = 6;
 const BAR_THICKNESS = 5;
 const EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
@@ -162,7 +161,7 @@ export const HeaderMobile: React.FC = () => {
       try {
         sessionStorage.setItem(MENU_KEY, next ? '1' : '0');
       } catch {
-        /* ігноруємо */
+        /* ігнор */
       }
       return next;
     });

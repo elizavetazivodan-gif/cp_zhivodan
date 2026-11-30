@@ -46,7 +46,6 @@ export default function DocumentsMobile({
         </div>
       </div>
 
-      {/* два документи поруч, як у макеті */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <Frame src={doc1} alt="Статут ОСС" ratio="420 / 619" href={statutUrl} />

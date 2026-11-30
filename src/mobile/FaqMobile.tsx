@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { MPage, Pill, RadioRow, ThanksCat, inputStyle, smallUnb, GREEN, DARK, MINT, UNBOUNDED } from './kit';
+import { sendProposal } from '../api';
 
 type Msg = { id: number; q: boolean; lines: string[] };
 
@@ -8,21 +9,40 @@ export default function FaqMobile({ chat }: { chat: Msg[] }) {
   const [name, setName] = useState('');
   const [question, setQuestion] = useState('');
   const [sent, setSent] = useState(false);
-  const canSubmit = question.trim() !== '' && (contact === 'anon' || name.trim() !== '');
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+
+  const canSubmit = question.trim() !== '' && (contact === 'anon' || name.trim() !== '') && !loading;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+
+    try {
+      setLoading(true);
+      setApiError('');
+      await sendProposal({
+        ideaText: `Питання (FAQ): ${question.trim()}`,
+        contactInfo: contact === 'anon' ? 'Анонімно' : name.trim(),
+      });
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося надіслати питання. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <MPage>
       <Pill>Твоє питання - наша відповідь</Pill>
 
       <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (canSubmit) setSent(true);
-        }}
+        onSubmit={handleSubmit}
         style={{ backgroundColor: DARK, color: MINT, borderRadius: 40, padding: '30px 22px' }}
       >
         <fieldset
-          disabled={sent}
+          disabled={sent || loading}
           style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18, opacity: sent ? 0.6 : 1 }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -35,6 +55,12 @@ export default function FaqMobile({ chat }: { chat: Msg[] }) {
 
           <p style={{ ...smallUnb, margin: 0 }}>Занотуй своє питання нижче, щоб ми надали тобі відповідь</p>
           <input type="text" aria-label="Твоє питання" value={question} onChange={(e) => setQuestion(e.target.value)} style={inputStyle} />
+
+          {apiError && (
+            <p style={{ margin: 0, color: '#FCA5A5', fontSize: 13, textAlign: 'center', fontFamily: UNBOUNDED }}>
+              {apiError}
+            </p>
+          )}
 
           {!sent && (
             <button
@@ -55,7 +81,7 @@ export default function FaqMobile({ chat }: { chat: Msg[] }) {
                 fontSize: 16,
               }}
             >
-              НАДІСЛАТИ
+              {loading ? 'ЧЕКАЙ...' : 'НАДІСЛАТИ'}
             </button>
           )}
         </fieldset>
