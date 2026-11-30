@@ -4,11 +4,12 @@ import { useIsMobile } from '../useIsMobile';
 import { useDesktopReveal } from '../useDesktopReveal';
 import ProposalsMobile from '../mobile/ProposalsMobile';
 import { createPortal } from 'react-dom';
+import { sendProposal, validateRegistration } from '../api';
 
 import cat from '../assets/cat-exclamation.png';
-import cat1 from '../assets/cat1.png'; 
+import cat1 from '../assets/cat1.png';
 import cat2 from '../assets/cat2.png';
-import hero from '../assets/group.png'; 
+import hero from '../assets/group.png';
 
 const GREEN = '#108B6B';
 const DARK = '#094036';
@@ -326,33 +327,6 @@ function SectionPill({ x, y, children }: { x: number; y: number; children: React
   );
 }
 
-function EventFrame({ src, alt, x, y }: { src: string; alt: string; x: number; y: number }) {
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: u(x),
-        top: u(y),
-        width: u(448),
-        height: u(336),
-        boxSizing: 'border-box',
-        border: `${u(10)} solid ${GREEN}`,
-        borderRadius: u(76),
-        overflow: 'hidden',
-        backgroundColor: '#FFFFFF',
-      }}
-    >
-      {/* тут фто */}
-      <img
-        src={src}
-        alt={alt}
-        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-      />
-    </div>
-  );
-}
-
-/* темна кнопка, яка відкриває спливаючу форму */
 function JoinButton({
   x,
   y,
@@ -395,50 +369,6 @@ function JoinButton({
   );
 }
 
-function OvalPhoto({
-  src,
-  alt,
-  x,
-  y,
-  greenW,
-  photoW,
-  h,
-  photoAlign,
-}: {
-  src: string;
-  alt: string;
-  x: number;
-  y: number;
-  greenW: number;
-  photoW: number;
-  h: number;
-  photoAlign: 'left' | 'right';
-}) {
-  return (
-    <div style={{ position: 'absolute', left: u(x), top: u(y), width: u(greenW), height: u(h) }}>
-      <div style={{ position: 'absolute', inset: 0, borderRadius: '50%', backgroundColor: GREEN }} />
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          height: u(h),
-          width: u(photoW),
-          [photoAlign]: 0,
-          borderRadius: '50%',
-          overflow: 'hidden',
-        }}
-      >
-        {/* фото */}
-        <img
-          src={src}
-          alt={alt}
-          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-        />
-      </div>
-    </div>
-  );
-}
-
 const Bullet: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div style={{ position: 'relative', paddingLeft: u(22) }}>
     <span style={{ position: 'absolute', left: u(2), top: 0 }}>•</span>
@@ -458,12 +388,17 @@ function RegistrationModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('');
   const [group, setGroup] = useState('');
   const [phone, setPhone] = useState('');
+  const [idea, setIdea] = useState('');
   const [confirmed, setConfirmed] = useState(false);
   const [sent, setSent] = useState(false);
-    /* кнопка «НАДІСЛАТИ» активна, коли заповнені всі поля і натиснута плашка підтвердження */
-  const canSubmit = name.trim() !== '' && group.trim() !== '' && phone.trim() !== '' && confirmed;
+  const [loading, setLoading] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const [apiError, setApiError] = useState('');
 
-  /* закриття клавішею Esc */
+  const errors = validateRegistration(name, group, phone);
+  const ideaError = idea.trim().length < 5 ? 'Опишіть ідею (мінімум 5 символів)' : '';
+  const canSubmit = confirmed && !errors.name && !errors.group && !errors.phone && !ideaError && !loading;
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -472,216 +407,253 @@ function RegistrationModal({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTouched(true);
+    if (!canSubmit) return;
+
+    try {
+      setLoading(true);
+      setApiError('');
+      await sendProposal({
+        ideaText: idea.trim(),
+        contactInfo: `${name.trim()} (${group.trim().toUpperCase()}) — ${phone.trim()}`,
+      });
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося зберегти пропозицію. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return createPortal(
-    (    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 50,
-        backgroundColor: 'rgba(6, 35, 28, 0.6)',
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'flex-start',
-        overflowY: 'auto',
-        scrollbarGutter: 'stable',
-        padding: `${u(40)} ${u(16)} ${u(40)}`,
-      }}
-    >
-      {sent && (
-        <img
-          src={cat}
-          alt="Котик зі знаком оклику"
-          style={{
-            position: 'fixed',
-            left: u(-200),
-            bottom: u(0),
-            width: u(660),
-            height: u(880),
-            objectFit: 'contain',
-            pointerEvents: 'none',
-          }}
-        />
-      )}
+    (
       <div
-        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        onClick={onClose}
         style={{
-          position: 'relative',
-          margin: '0 auto',
-          width: `min(${u(900)}, calc(100vw - 32px))`,
+          position: 'fixed',
+          inset: 0,
+          zIndex: 50,
+          backgroundColor: 'rgba(6, 35, 28, 0.72)',
           display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          gap: u(18),
+          justifyContent: 'center',
+          alignItems: 'flex-start',
+          overflowY: 'auto',
+          scrollbarGutter: 'stable',
+          padding: `${u(40)} ${u(16)} ${u(40)}`,
         }}
       >
-        <h2
-          style={{
-            margin: 0,
-            width: '100%',
-            boxSizing: 'border-box',
-            borderRadius: u(70),
-            backgroundColor: GREEN,
-            color: MINT,
-            padding: `${u(14)} ${u(28)}`,
-            whiteSpace: 'nowrap',
-            textAlign: 'center',
-            textTransform: 'uppercase',
-            fontFamily: UNBOUNDED,
-            fontWeight: 700,
-            fontSize: f(24),
-            lineHeight: u(32),
-          }}
-        >
-          Форма для твоєї ідеї
-        </h2>
-
+        {sent && (
+          <img
+            src={cat}
+            alt="Котик зі знаком оклику"
+            style={{
+              position: 'fixed',
+              left: u(-200),
+              bottom: u(0),
+              width: u(660),
+              height: u(880),
+              objectFit: 'contain',
+              pointerEvents: 'none',
+            }}
+          />
+        )}
         <div
+          onClick={(e) => e.stopPropagation()}
           style={{
             position: 'relative',
-            width: '100%',
-            boxSizing: 'border-box',
-            borderRadius: u(60),
-            backgroundColor: DARK,
-            color: MINT,
-            padding: `${u(26)} ${u(44)} ${u(22)}`,
+            margin: '0 auto',
+            width: `min(${u(900)}, calc(100vw - 32px))`,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: u(18),
           }}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрити"
-            style={{
-              position: 'absolute',
-              top: u(22),
-              right: u(22),
-              width: u(34),
-              height: u(34),
-              borderRadius: '50%',
-              border: 0,
-              backgroundColor: MINT,
-              color: DARK,
-              cursor: 'pointer',
-              fontFamily: UNBOUNDED,
-              fontSize: f(14),
-              lineHeight: 1,
-            }}
-          >
-            ✕
-          </button>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (canSubmit) setSent(true);
-            }}
-            style={{ display: 'flex', flexDirection: 'column', gap: u(14) }}
-          >
-            <fieldset
-              disabled={sent}
-              style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: u(14), opacity: sent ? 0.6 : 1 }}
-            >
-            <Field label="ПІБ для реєстрації" name="fullName" value={name} onChange={setName} />
-            <Field label="Назва групи у форматі “ХХХ-ХХХ”" name="group" value={group} onChange={setGroup} />
-            <Field label="Номер телефону для зворотного зв’язку" name="phone" type="tel" value={phone} onChange={setPhone} />
-
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={confirmed}
-                onClick={() => setConfirmed((c) => !c)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: u(20),
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  padding: `${u(10)} ${u(20)}`,
-                  borderRadius: u(40),
-                  border: 0,
-                  backgroundColor: MINT,
-                  color: DARK,
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  fontFamily: UNBOUNDED,
-                  fontWeight: 400,
-                  fontSize: f(22),
-                  lineHeight: u(30),
-                }}
-              >
-                <span
-                  style={{
-                    flexShrink: 0,
-                    width: u(44),
-                    height: u(44),
-                    borderRadius: '50%',
-                    boxSizing: 'border-box',
-                    border: `${u(4)} solid ${GREEN}`,
-                    backgroundColor: '#FFFFFF',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {confirmed && <span style={{ width: u(22), height: u(22), borderRadius: '50%', backgroundColor: GREEN }} />}
-                </span>
-                <span>Я підтверджую надсилання своєї форми з ідеєю</span>
-              </button>
-
-            {!sent && (
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                style={{
-                  alignSelf: 'center',
-                  width: u(260),
-                  height: u(64),
-                  borderRadius: 9999,
-                  border: 0,
-                  backgroundColor: GREEN,
-                  color: MINT,
-                  cursor: canSubmit ? 'pointer' : 'not-allowed',
-                  opacity: canSubmit ? 1 : 0.5,
-                  fontFamily: UNBOUNDED,
-                  fontWeight: 500,
-                  fontSize: f(28),
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                НАДІСЛАТИ
-              </button>
-            )}
-            </fieldset>
-          </form>
-        </div>
-
-        {sent && (
-          <p
+          <h2
             style={{
               margin: 0,
-              padding: `0 ${u(40)}`,
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: u(70),
+              backgroundColor: GREEN,
+              color: MINT,
+              padding: `${u(14)} ${u(28)}`,
+              whiteSpace: 'nowrap',
               textAlign: 'center',
+              textTransform: 'uppercase',
               fontFamily: UNBOUNDED,
               fontWeight: 700,
-              fontSize: f(34),
-              lineHeight: u(42),
-              color: MINT,
+              fontSize: f(24),
+              lineHeight: u(32),
             }}
           >
-            Дякуємо за ідею! Незабаром твою форму обов’язково опрацює адміністратор
-          </p>
-        )}
+            Форма для твоєї ідеї
+          </h2>
 
+          <div
+            style={{
+              position: 'relative',
+              width: '100%',
+              boxSizing: 'border-box',
+              borderRadius: u(60),
+              backgroundColor: DARK,
+              color: MINT,
+              padding: `${u(26)} ${u(44)} ${u(22)}`,
+            }}
+          >
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Закрити"
+              style={{
+                position: 'absolute',
+                top: u(22),
+                right: u(22),
+                width: u(34),
+                height: u(34),
+                borderRadius: '50%',
+                border: 0,
+                backgroundColor: MINT,
+                color: DARK,
+                cursor: 'pointer',
+                fontFamily: UNBOUNDED,
+                fontSize: f(14),
+                lineHeight: 1,
+              }}
+            >
+              ✕
+            </button>
+
+            <form
+              onSubmit={handleSubmit}
+              style={{ display: 'flex', flexDirection: 'column', gap: u(14) }}
+            >
+              <fieldset
+                disabled={sent || loading}
+                style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: u(14), opacity: sent ? 0.6 : 1 }}
+              >
+                <div>
+                  <Field label="ПІБ для реєстрації" name="fullName" value={name} onChange={setName} />
+                  {touched && errors.name && <span style={{ color: '#FCA5A5', fontSize: f(16), fontFamily: ONEST }}>{errors.name}</span>}
+                </div>
+                <div>
+                  <Field label="Назва групи у форматі “ХХХ-ХХХ”" name="group" value={group} onChange={setGroup} />
+                  {touched && errors.group && <span style={{ color: '#FCA5A5', fontSize: f(16), fontFamily: ONEST }}>{errors.group}</span>}
+                </div>
+                <div>
+                  <Field label="Номер телефону для зворотного зв’язку" name="phone" type="tel" value={phone} onChange={setPhone} />
+                  {touched && errors.phone && <span style={{ color: '#FCA5A5', fontSize: f(16), fontFamily: ONEST }}>{errors.phone}</span>}
+                </div>
+                <div>
+                  <Field label="Твоя ідея або пропозиція" name="idea" value={idea} onChange={setIdea} />
+                  {touched && ideaError && <span style={{ color: '#FCA5A5', fontSize: f(16), fontFamily: ONEST }}>{ideaError}</span>}
+                </div>
+
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={confirmed}
+                  onClick={() => setConfirmed((c) => !c)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: u(20),
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: `${u(10)} ${u(20)}`,
+                    borderRadius: u(40),
+                    border: 0,
+                    backgroundColor: MINT,
+                    color: DARK,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    fontFamily: UNBOUNDED,
+                    fontWeight: 400,
+                    fontSize: f(22),
+                    lineHeight: u(30),
+                  }}
+                >
+                  <span
+                    style={{
+                      flexShrink: 0,
+                      width: u(44),
+                      height: u(44),
+                      borderRadius: '50%',
+                      boxSizing: 'border-box',
+                      border: `${u(4)} solid ${GREEN}`,
+                      backgroundColor: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {confirmed && <span style={{ width: u(22), height: u(22), borderRadius: '50%', backgroundColor: GREEN }} />}
+                  </span>
+                  <span>Я підтверджую надсилання своєї форми з ідеєю</span>
+                </button>
+
+                {apiError && (
+                  <p style={{ margin: 0, color: '#FCA5A5', fontSize: f(18), textAlign: 'center', fontFamily: ONEST }}>
+                    {apiError}
+                  </p>
+                )}
+
+                {!sent && (
+                  <button
+                    type="submit"
+                    onClick={() => setTouched(true)}
+                    style={{
+                      alignSelf: 'center',
+                      width: u(260),
+                      height: u(64),
+                      borderRadius: 9999,
+                      border: 0,
+                      backgroundColor: GREEN,
+                      color: MINT,
+                      cursor: canSubmit ? 'pointer' : 'not-allowed',
+                      opacity: canSubmit ? 1 : 0.55,
+                      fontFamily: UNBOUNDED,
+                      fontWeight: 500,
+                      fontSize: f(28),
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {loading ? 'ЧЕКАЙ...' : 'НАДІСЛАТИ'}
+                  </button>
+                )}
+              </fieldset>
+            </form>
+          </div>
+
+          {sent && (
+            <p
+              style={{
+                margin: 0,
+                padding: `${u(16)} ${u(36)}`,
+                borderRadius: u(40),
+                backgroundColor: DARK,
+                textAlign: 'center',
+                fontFamily: UNBOUNDED,
+                fontWeight: 700,
+                fontSize: f(28),
+                lineHeight: u(38),
+                color: MINT,
+              }}
+            >
+              Дякуємо за ідею! Незабаром твою форму обов’язково опрацює адміністратор
+            </p>
+          )}
+        </div>
       </div>
-    </div>
     ),
     document.body
   );
 }
 
-/* поле вводу з підписом */
 function Field({
   label,
   name,

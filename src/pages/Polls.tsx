@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTheme } from '../theme';
 import { useIsMobile } from '../useIsMobile';
 import { useDesktopReveal } from '../useDesktopReveal';
 import PollsMobile from '../mobile/PollsMobile';
+import { fetchPolls, sendPollResponse, sendVote } from '../api';
 
-import cat from '../assets/cat-exclamation.png'; 
+import cat from '../assets/cat-exclamation.png';
 
 const GREEN = '#108B6B';
 const DARK = '#094036';
@@ -86,10 +87,56 @@ function PollsDesktop() {
   const [dark, toggleDark] = useTheme();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+  const [pollId, setPollId] = useState<number>(1);
+
   const pick = (key: string, value: string) => setAnswers((a) => ({ ...a, [key]: value }));
   const allAnswered = QUESTIONS.every((q) => Boolean(answers[q.id]));
   const panelBg = dark ? NIGHT : MINT;
   const textColor = dark ? MINT : DARK;
+
+  useEffect(() => {
+    fetchPolls()
+      .then((list) => {
+        const active = list.find((p) => p.isActive) ?? list[0];
+        if (active) setPollId(active.id);
+      })
+      .catch(() => {
+        // залишаю значення за замовчуванням pollId = 1
+      });
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!allAnswered || loading) return;
+
+    const selectedQ6 = answers['q6'] ?? 'q6a';
+    const optionIndex = Math.max(
+      0,
+      QUESTIONS.find((q) => q.id === 'q6')?.options?.findIndex((o) => o.id === selectedQ6) ?? 0
+    );
+
+    const readableAnswers: Record<string, string> = {};
+    for (const q of QUESTIONS) {
+      const raw = answers[q.id];
+      if (!raw) continue;
+      const foundOption = q.options?.find((o) => o.id === raw);
+      readableAnswers[q.text] = foundOption ? foundOption.label : raw;
+    }
+
+    try {
+      setLoading(true);
+      setApiError('');
+      await sendPollResponse(pollId, readableAnswers);
+      await sendVote(pollId, optionIndex);
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося зберегти голос. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div style={{ backgroundColor: GREEN, minHeight: '100vh', overflowX: 'hidden' }}>
@@ -165,7 +212,6 @@ function PollsDesktop() {
           transition: 'background-color 220ms ease, color 220ms ease',
         }}
       >
-
         <h1
           style={{
             margin: 0,
@@ -185,10 +231,7 @@ function PollsDesktop() {
         </h1>
 
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (allAnswered) setSent(true);
-          }}
+          onSubmit={handleSubmit}
           style={{
             marginTop: u(60),
             width: u(1034),
@@ -200,7 +243,7 @@ function PollsDesktop() {
           }}
         >
           <fieldset
-            disabled={sent}
+            disabled={sent || loading}
             style={{
               border: 0,
               margin: 0,
@@ -257,10 +300,16 @@ function PollsDesktop() {
               </div>
             ))}
 
+            {apiError && (
+              <p style={{ margin: 0, color: '#FCA5A5', fontSize: f(20), textAlign: 'center', fontFamily: OPEN_SANS }}>
+                {apiError}
+              </p>
+            )}
+
             {!sent && (
               <button
                 type="submit"
-                disabled={!allAnswered}
+                disabled={!allAnswered || loading}
                 style={{
                   marginTop: u(8),
                   width: u(280),
@@ -269,15 +318,15 @@ function PollsDesktop() {
                   backgroundColor: GREEN,
                   color: MINT,
                   border: 0,
-                  cursor: allAnswered ? 'pointer' : 'default',
-                  opacity: allAnswered ? 1 : 0.5,
+                  cursor: allAnswered && !loading ? 'pointer' : 'default',
+                  opacity: allAnswered && !loading ? 1 : 0.5,
                   fontFamily: UNBOUNDED,
                   fontWeight: 500,
                   fontSize: f(24),
                   whiteSpace: 'nowrap',
                 }}
               >
-                НАДІСЛАТИ
+                {loading ? 'ЧЕКАЙ...' : 'НАДІСЛАТИ'}
               </button>
             )}
           </fieldset>

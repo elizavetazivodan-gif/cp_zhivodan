@@ -3,8 +3,9 @@ import { useTheme } from '../theme';
 import { useIsMobile } from '../useIsMobile';
 import { useDesktopReveal } from '../useDesktopReveal';
 import FaqMobile from '../mobile/FaqMobile';
+import { sendProposal } from '../api';
 
-import cat from '../assets/cat-exclamation.png'; 
+import cat from '../assets/cat-exclamation.png';
 
 const GREEN = '#108B6B';
 const DARK = '#094036';
@@ -18,8 +19,6 @@ const u = (n: number) => `${((n / 1440) * 100).toFixed(4)}vw`;
 const TEXT_SCALE = 0.9;
 const f = (n: number) => u(n * TEXT_SCALE);
 
-/* чат з макета: q - запитання студента (зелена бульбашка зліва), інакше відповідь (темна справа).
-   w, h - розмір бульбашки на макеті; lines - рядки тексту як на макеті */
 const CHAT = [
   { id: 1, q: true, w: 429, h: 146, lines: ['Чи можна бути', 'одночасно у двох', 'міністерствах?'] },
   { id: 2, q: false, w: 619, h: 236, lines: ['Ні, офіційно можна бути лише в', 'одному міністерстві. Проте', 'міністерства можуть', 'співпрацювати над спільними', 'проєктами'] },
@@ -77,9 +76,31 @@ function FaqDesktop() {
   const [name, setName] = useState('');
   const [question, setQuestion] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState('');
+
   const panelBg = dark ? NIGHT : MINT;
   const textColor = dark ? MINT : DARK;
-  const canSubmit = question.trim() !== '' && (contact === 'anon' || name.trim() !== '');
+  const canSubmit = question.trim() !== '' && (contact === 'anon' || name.trim() !== '') && !loading;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canSubmit) return;
+
+    try {
+      setLoading(true);
+      setApiError('');
+      await sendProposal({
+        ideaText: `Питання (FAQ): ${question.trim()}`,
+        contactInfo: contact === 'anon' ? 'Анонімно' : name.trim(),
+      });
+      setSent(true);
+    } catch {
+      setApiError('Не вдалося надіслати питання. Перевірте підключення до сервера.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div style={{ backgroundColor: GREEN, minHeight: '100vh', overflowX: 'hidden' }}>
@@ -162,106 +183,110 @@ function FaqDesktop() {
 
         {/* темна картка з формою */}
         <div style={{ position: 'relative', width: u(1034), marginTop: u(60) }}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (canSubmit) setSent(true);
-          }}
-          style={{
-            width: u(1034),
-            boxSizing: 'border-box',
-            padding: `${u(70)} ${u(60)} ${u(64)}`,
-            borderRadius: u(80),
-            backgroundColor: DARK,
-            color: MINT,
-          }}
-        >
-          <fieldset
-            disabled={sent}
+          <form
+            onSubmit={handleSubmit}
             style={{
-              border: 0,
-              margin: 0,
-              padding: 0,
-              minWidth: 0,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: u(32),
-              opacity: sent ? 0.6 : 1,
+              width: u(1034),
+              boxSizing: 'border-box',
+              padding: `${u(70)} ${u(60)} ${u(64)}`,
+              borderRadius: u(80),
+              backgroundColor: DARK,
+              color: MINT,
             }}
           >
-            {/* вибір: анонімно чи з контактом */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignSelf: 'center', width: u(640) }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: u(16) }}>
-                <Radio checked={contact === 'anon'} onClick={() => setContact('anon')} label="Я хочу залишатися анонімним" />
-                <span style={pollText}>Я хочу залишатися анонімним</span>
+            <fieldset
+              disabled={sent || loading}
+              style={{
+                border: 0,
+                margin: 0,
+                padding: 0,
+                minWidth: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: u(32),
+                opacity: sent ? 0.6 : 1,
+              }}
+            >
+              {/* вибір: анонімно чи з контактом */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: u(14), alignSelf: 'center', width: u(640) }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: u(16) }}>
+                  <Radio checked={contact === 'anon'} onClick={() => setContact('anon')} label="Я хочу залишатися анонімним" />
+                  <span style={pollText}>Я хочу залишатися анонімним</span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: u(16) }}>
+                  <Radio checked={contact === 'contact'} onClick={() => setContact('contact')} label="Я надаю свій контакт для зв’язку" />
+                  <span style={pollText}>Я надаю свій контакт для зв’язку</span>
+                </div>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: u(16) }}>
-                <Radio checked={contact === 'contact'} onClick={() => setContact('contact')} label="Я надаю свій контакт для зв’язку" />
-                <span style={pollText}>Я надаю свій контакт для зв’язку</span>
-              </div>
-            </div>
 
-            <p style={{ margin: 0, textAlign: 'center', ...pollText }}>
-              Якщо бажаєш залишити заявку публічно, запиши своє ім’я та номер телефону
-            </p>
-            <input
-              type="text"
-              aria-label="Ім’я та номер телефону"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              style={fieldStyle}
+              <p style={{ margin: 0, textAlign: 'center', ...pollText }}>
+                Якщо бажаєш залишити заявку публічно, запиши своє ім’я та номер телефону
+              </p>
+              <input
+                type="text"
+                aria-label="Ім’я та номер телефону"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                style={fieldStyle}
+              />
+
+              <p style={{ margin: 0, textAlign: 'center', ...pollText }}>Занотуй своє питання нижче, щоб ми надали тобі відповідь</p>
+              <input
+                type="text"
+                aria-label="Твоє питання"
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                style={fieldStyle}
+              />
+
+              {apiError && (
+                <p style={{ margin: 0, color: '#FCA5A5', fontSize: f(20), textAlign: 'center', fontFamily: OPEN_SANS }}>
+                  {apiError}
+                </p>
+              )}
+
+              {!sent && (
+                <button
+                  type="submit"
+                  disabled={!canSubmit}
+                  style={{
+                    marginTop: u(8),
+                    width: u(280),
+                    height: u(70),
+                    borderRadius: 9999,
+                    backgroundColor: GREEN,
+                    color: MINT,
+                    border: 0,
+                    cursor: canSubmit ? 'pointer' : 'default',
+                    opacity: canSubmit ? 1 : 0.5,
+                    fontFamily: UNBOUNDED,
+                    fontWeight: 500,
+                    fontSize: f(24),
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {loading ? 'ЧЕКАЙ...' : 'НАДІСЛАТИ'}
+                </button>
+              )}
+            </fieldset>
+          </form>
+
+          {sent && (
+            <img
+              src={cat}
+              alt="Котик зі знаком оклику"
+              style={{
+                position: 'absolute',
+                left: u(-400),
+                bottom: u(-129),
+                width: u(660),
+                height: u(880),
+                objectFit: 'contain',
+                pointerEvents: 'none',
+              }}
             />
-
-            <p style={{ margin: 0, textAlign: 'center', ...pollText }}>Занотуй своє питання нижче, щоб ми надали тобі відповідь</p>
-            <input
-              type="text"
-              aria-label="Твоє питання"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              style={fieldStyle}
-            />
-
-            {!sent && (
-              <button
-                type="submit"
-                disabled={!canSubmit}
-                style={{
-                  marginTop: u(8),
-                  width: u(280),
-                  height: u(70),
-                  borderRadius: 9999,
-                  backgroundColor: GREEN,
-                  color: MINT,
-                  border: 0,
-                  cursor: canSubmit ? 'pointer' : 'default',
-                  opacity: canSubmit ? 1 : 0.5,
-                  fontFamily: UNBOUNDED,
-                  fontWeight: 500,
-                  fontSize: f(24),
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                НАДІСЛАТИ
-              </button>
-            )}
-          </fieldset>
-        </form>
-        {sent && (
-          <img
-            src={cat}
-            alt="Котик зі знаком оклику"
-            style={{
-              position: 'absolute',
-              left: u(-400),
-              bottom: u(-129),
-              width: u(660),
-              height: u(880),
-              objectFit: 'contain',
-              pointerEvents: 'none',
-            }}
-          />
-        )}
+          )}
         </div>
 
         {/* подяка лише після надсилання */}
@@ -292,7 +317,7 @@ function FaqDesktop() {
           {CHAT.map((m) => (
             <div key={m.id} data-reveal style={{ display: 'flex', flexDirection: 'column', alignItems: m.q ? 'flex-start' : 'flex-end' }}>
               <span style={{ ...chatText, fontSize: f(24), lineHeight: u(40), color: GREEN, marginBottom: u(6) }}>
-                {m.q ? 'Студент коледжу' : 'Організація студентської'}
+                {m.q ? 'Студент коледжу' : 'Організація студентської молоді'}
               </span>
               <div
                 style={{

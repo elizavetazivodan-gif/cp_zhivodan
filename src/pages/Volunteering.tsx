@@ -315,7 +315,6 @@ const bodyStyle: React.CSSProperties = {
   lineHeight: u(29),
 };
 
-/* Один рядок тексту — переноси збігаються з макетом */
 const Line: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <span style={{ display: 'block', whiteSpace: 'nowrap' }}>{children}</span>
 );

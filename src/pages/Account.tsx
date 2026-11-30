@@ -22,7 +22,6 @@ const u = (n: number) => `${((n / 1440) * 100).toFixed(4)}vw`;
 const TEXT_SCALE = 0.9;
 const f = (n: number) => u(n * TEXT_SCALE);
 
-/* Фото внизу: true - м'який перехід зверху */
 const HERO_FADE = true;
 
 

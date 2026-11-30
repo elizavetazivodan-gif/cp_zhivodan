@@ -183,7 +183,7 @@ function DocumentsDesktop() {
           style={{ position: 'absolute', left: u(108), top: u(167), width: u(316), height: u(358), objectFit: 'contain', display: 'block' }}
         />
 
-        {/* ===== Нормативні документи ===== */}
+        {/* документи */}
         <div style={{ ...abs(108, 549.5), ...docText }}>
           <Line>Також ми працюємо згідно до</Line>
           <Line>нормативно-правових</Line>
