@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# Вебзастосунок студентського самоврядування ВСП «ХКТФК НТУ «ХПІ»»
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Курсовий проєкт студентки групи РПЗ-413 **Живодан Єлизавети Андріївни**.  
+Замовник: Організація студентського самоврядування (ОСС) ВСП «ХКТФК НТУ «ХПІ»».
 
-Currently, two official plugins are available:
+## Стек технологій
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Клієнтська частина (Frontend):** React, TypeScript, Vite, Tailwind CSS
+- **Серверна частина (Backend):** ASP.NET Core 8.0 Web API, Entity Framework Core 8.0
+- **База даних:** MySQL 8.0 (`student_council_db`)
+- **Інструменти:** Visual Studio, Visual Studio Code, MySQL Workbench, Postman, Figma
 
-## React Compiler
+## Основний функціонал (MVP)
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- Перегляд активних анонсів подій та онлайн-реєстрація на них
+- Анонімні опитування та перегляд результатів голосування
+- Подання студентських пропозицій та ідей
+- Інформаційні розділи: склад студентської ради, волонтерські збори, документи та FAQ для 1 курсу
+- Керування даними (CRUD для анонсів, опитувань, членів ради, перегляд заявок і пропозицій) через REST API та СКБД MySQL
 
-## Expanding the Oxlint configuration
+> **Примітка:** повноцінну автентифікацію та графічну панель адміністратора заплановано на етап дипломного проєктування.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Структура проєкту
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+- `src/` — клієнтська частина (`api/`, `components/`, `desktop/`, `mobile/`, `hooks/`, `styles/`, `assets/`)
+- `StudentCouncil.Api/` — серверна частина (`Controllers/`, `Models/`, `Data/`, `Program.cs`)
+- `student_council_db.mwb` — модель бази даних у MySQL Workbench
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Локальний запуск
+
+### 1. Серверна частина (API)
+1. Переконайтеся, що сервер **MySQL 8.0** запущено, а база даних `student_council_db` налаштована.
+2. Відкрийте `StudentCouncil.Api` у Visual Studio або виконайте в папці `StudentCouncil.Api`:
+   ```bash
+   dotnet run
