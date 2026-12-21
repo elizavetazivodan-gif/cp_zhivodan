@@ -1,22 +1,27 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+// коефіцієнт масштабування розмірів шапки
 const SCALE = 0.625;
 const px = (n: number) => Math.round(n * SCALE);
 
+// палітра кольорів світлої та темної тем
 const GREEN = '#108B6B';
 const DARK = '#003D30';
 const MINT = '#EAFBF4';
 const NIGHT = '#06231C';
 
-import LOGO_SRC from '../assets/logo.png';
-import LOGO_DARK_SRC from '../assets/logo_dark.png';
-import { useTheme } from '../theme';
+import LOGO_SRC from "../assets/logo.png";
+import LOGO_DARK_SRC from "../assets/logo_dark.png";
+import { useTheme } from '../styles/theme';
+import { useIsMobile } from '../hooks/useIsMobile';
+import { HeaderMobile } from './HeaderMobile';
 
+// ключі для збереження стану меню й позиції індикатора в sessionStorage
 const MENU_KEY = 'header-menu-open';
 const BAR_KEY = 'header-bar-index';
 
-/* false - лінія і підсвічування з'являються ТІЛЬКИ при наведенні курсора
+/* false - лінія і підсвічування з'являються тільки при наведенні курсора
    і зникають, коли курсор пішов. true — активна сторінка підсвічена завжди */
 const SHOW_ACTIVE = true;
 
@@ -32,6 +37,7 @@ const BAR_MS = 220; // швидкість руху лінії (і зміни к�
 const FADE_MS = 220; // поява меню/логотипа
 const COLOR_MS = 220; // загорається капсула та іконки
 
+// пункти навігації верхнього меню (кожен розбитий на два рядки)
 const NAV_ITEMS: { href: string; lines: [string, string] }[] = [
   { href: '/about', lines: ['Про', 'нас'] },
   { href: '/events', lines: ['Анонси', 'і події'] },
@@ -42,6 +48,7 @@ const NAV_ITEMS: { href: string; lines: [string, string] }[] = [
   { href: '/faq', lines: ['FAQ для', '1 курсу'] },
 ];
 
+// іконка профілю / акаунту
 const ProfileIcon: React.FC<{ color: string }> = ({ color }) => (
   <svg
     viewBox="0 0 24 24"
@@ -58,6 +65,7 @@ const ProfileIcon: React.FC<{ color: string }> = ({ color }) => (
   </svg>
 );
 
+// кнопка-гамбургер для відкриття та закриття меню
 const BurgerIcon: React.FC<{ color: string }> = ({ color }) => (
   <div className="flex flex-col justify-between" style={{ width: px(72), height: px(54) }}>
     {[0, 1, 2].map((i) => (
@@ -74,7 +82,8 @@ const BurgerIcon: React.FC<{ color: string }> = ({ color }) => (
   </div>
 );
 
-export const Header: React.FC = () => {
+// десктопна версія шапки з висувною навігацією та рухомою лінією під пунктами
+const HeaderDesktop: React.FC = () => {
   const [dark] = useTheme();
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(() => {
     try {
@@ -93,7 +102,7 @@ export const Header: React.FC = () => {
   /* активний розділ лишається підсвіченим і з лінією, поки курсор не наведено на інший */
   const activeIndex = pathIndex >= 0 ? pathIndex : clickedIndex;
 
-  /*рухома лінія під пунктами*/
+  /* рухома лінія під пунктами */
   const itemRefs = useRef<(HTMLAnchorElement | null)[]>([]);
   const barReady = useRef(false);
   const [hover, setHover] = useState<number | null>(null);
@@ -104,6 +113,7 @@ export const Header: React.FC = () => {
   const target = hover ?? (SHOW_ACTIVE ? activeIndex : -1);
   const prevTarget = useRef<number>(-1);
 
+  // обчислює координати та ширину підкреслення для пункту з індексом i
   const measure = (i: number) => {
     const el = itemRefs.current[i];
     if (!el) return null;
@@ -114,60 +124,60 @@ export const Header: React.FC = () => {
     };
   };
 
-  /* початкове розташування при відкритті меню 
-     якщо перейшов іншого пункту - лінія плавно доїзджає від попереднього */
+  /* початкове розташування при відкритті меню
+     при переході на інший пункт - лінія плавно доїзджає від попереднього */
   useLayoutEffect(() => {
-    if (!isMenuOpen) {
+    const raf = { second: 0 };
+    const raf0 = requestAnimationFrame(() => {
+      if (!isMenuOpen) {
+        barReady.current = false;
+        setBar(null);
+        try {
+          sessionStorage.setItem(BAR_KEY, String(activeIndex));
+        } catch {
+          /* ігнор */
+        }
+        return;
+      }
+
+      if (!SHOW_ACTIVE) {
+        /* лінія прихована, поки немає наведення; ставлю її заздалегідь у нейтральну позицію */
+        barReady.current = true;
+        prevTarget.current = -1;
+        setBarAnimate(false);
+        setBar(measure(Math.max(activeIndex, 0)));
+        return;
+      }
+
+      let prev = activeIndex;
+      try {
+        const saved = sessionStorage.getItem(BAR_KEY);
+        if (saved !== null) prev = Number(saved);
+      } catch {
+        /* ігнор */
+      }
+      const startIndex = prev >= 0 && prev < NAV_ITEMS.length ? prev : activeIndex;
+
       barReady.current = false;
-      setBar(null);
+      setBarAnimate(false);
+      setBar(startIndex >= 0 ? measure(startIndex) : null);
+
+      raf.second = requestAnimationFrame(() => {
+        barReady.current = true;
+        setBarAnimate(true);
+        setBar(activeIndex >= 0 ? measure(activeIndex) : null);
+      });
       try {
         sessionStorage.setItem(BAR_KEY, String(activeIndex));
       } catch {
         /* ігнор */
       }
-      return;
-    }
-
-    if (!SHOW_ACTIVE) {
-      /* лінія прихована, поки немає наведення; ставлю її заздалегідь у нейтральну позицію */
-      barReady.current = true;
-      prevTarget.current = -1;
-      setBarAnimate(false);
-      setBar(measure(Math.max(activeIndex, 0)));
-      return;
-    }
-
-    let prev = activeIndex;
-    try {
-      const saved = sessionStorage.getItem(BAR_KEY);
-      if (saved !== null) prev = Number(saved);
-    } catch {
-      /* ігнор */
-    }
-    const startIndex = prev >= 0 && prev < NAV_ITEMS.length ? prev : activeIndex;
-
-    barReady.current = false;
-    setBarAnimate(false);
-    setBar(startIndex >= 0 ? measure(startIndex) : null);
-
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => {
-        barReady.current = true;
-        setBarAnimate(true);
-        setBar(activeIndex >= 0 ? measure(activeIndex) : null);
-      });
     });
-    try {
-      sessionStorage.setItem(BAR_KEY, String(activeIndex));
-    } catch {
-      /* ігнор */
-    }
     return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
+      cancelAnimationFrame(raf0);
+      cancelAnimationFrame(raf.second);
     };
-  }, [isMenuOpen]);
+  }, [isMenuOpen, activeIndex]);
 
   /* лінія слідує за курсором */
   useLayoutEffect(() => {
@@ -186,7 +196,7 @@ export const Header: React.FC = () => {
       setBarAnimate(true);
       setBar(next);
     }
-  }, [target]);
+  }, [target, isMenuOpen]);
 
   /* перерахунок при зміні розміру вікна */
   useLayoutEffect(() => {
@@ -228,6 +238,7 @@ export const Header: React.FC = () => {
     }
   };
 
+  // задає плавну появу елементів після перемикання меню
   const fadeIn = (delayMs = 0): React.CSSProperties =>
     animateIn
       ? { animation: `hdr-in ${FADE_MS}ms ${EASE} ${delayMs}ms backwards` }
@@ -276,17 +287,27 @@ export const Header: React.FC = () => {
         }}
       >
         {!isMenuOpen ? (
+          // згорнутий стан шапки: логотип і назва організації
           <a
             href="/"
             className="flex items-center min-w-0 hover:opacity-90 transition-opacity"
             style={{ gap: px(24), ...fadeIn() }}
           >
-            <img
-              src={dark ? LOGO_DARK_SRC : LOGO_SRC}
-              alt="Логотип ОСМ"
-              className="shrink-0 object-contain"
-              style={{ height: 72, width: 'auto', maxWidth: 200 }}
-            />
+            <div className="relative shrink-0" style={{ height: 72, width: 120 }}>
+              <img
+                src={LOGO_SRC}
+                alt="Логотип ОСМ"
+                className="absolute inset-0 h-full w-full object-contain"
+                style={{ opacity: dark ? 0 : 1, transition: `opacity ${COLOR_MS}ms ${EASE}` }}
+              />
+              <img
+                src={LOGO_DARK_SRC}
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full object-contain"
+                style={{ opacity: dark ? 1 : 0, transition: `opacity ${COLOR_MS}ms ${EASE}` }}
+              />
+            </div>
             <div
               className="font-unbounded font-bold whitespace-nowrap"
               style={{ color: dark ? MINT : DARK, fontSize: 24, lineHeight: 1.2, transition: `color ${COLOR_MS}ms ${EASE}` }}
@@ -296,6 +317,7 @@ export const Header: React.FC = () => {
             </div>
           </a>
         ) : (
+          // розгорнуте меню навігації по розділах
           <nav
             className="relative self-stretch flex-1 min-w-0 flex items-center justify-between overflow-x-auto font-unbounded font-semibold [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             style={{
@@ -353,6 +375,7 @@ export const Header: React.FC = () => {
           </nav>
         )}
 
+        {/* кнопки акаунту та перемикання меню */}
         <div
           className="flex items-center shrink-0"
           style={{ gap: px(16) }}
@@ -374,4 +397,10 @@ export const Header: React.FC = () => {
     </header>
     </div>
   );
+};
+
+// обгортка, яка підставляє мобільну або десктопну шапку залежно від екрана
+export const Header: React.FC = () => {
+  const isMobile = useIsMobile();
+  return isMobile ? <HeaderMobile /> : <HeaderDesktop />;
 };

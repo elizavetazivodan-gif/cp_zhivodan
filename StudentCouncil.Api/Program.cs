@@ -15,6 +15,7 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = System.Text.Json.Serialization.ReferenceHandler.IgnoreCycles;
     });
 
+// специфікація OpenAPI для тестування/огляду ендпоінтів у dev-режимі
 builder.Services.AddOpenApi();
 
 // 3. дозвіл запитів із React-фронтенду (CORS)
@@ -33,7 +34,10 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseHttpsRedirection();
+// для локальної роботи на http вимкнено
+//app.UseHttpsRedirection();
+
+// підключення middleware-конвеєру в потрібному порядку
 app.UseCors("AllowReact");
 app.UseAuthorization();
 app.MapControllers();

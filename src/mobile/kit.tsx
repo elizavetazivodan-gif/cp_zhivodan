@@ -1,20 +1,25 @@
+/* oxlint-disable react/only-export-components */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useTheme } from '../theme';
-import cat from '../assets/cat-exclamation.png';
-import { validateRegistration } from '../api';
+import { useTheme } from '../styles/theme';
+import cat from "../assets/cat-exclamation.png";
+import { validateRegistration } from '../api/api';
+import {
+  GREEN,
+  DARK,
+  MINT,
+  NIGHT,
+  UNBOUNDED,
+  ONEST,
+  OPEN_SANS,
+} from '../styles/styles';
 
-export const GREEN = '#108B6B';
-export const DARK = '#094036';
-export const MINT = '#ECFDF5';
-export const NIGHT = '#06231C';
+export { GREEN, DARK, MINT, NIGHT, UNBOUNDED, ONEST, OPEN_SANS };
 
-export const UNBOUNDED = "'Unbounded', sans-serif";
-export const ONEST = "'Onest', 'Manrope', system-ui, sans-serif";
-export const OPEN_SANS = "'Open Sans', system-ui, sans-serif";
-
+// підключення шрифтів google fonts для мобільних сторінок
 const FONTS = `@import url('https://fonts.googleapis.com/css2?family=Onest:wght@400;500;700&family=Open+Sans:wght@700&family=Unbounded:wght@400;500;700&display=swap');`;
 
+// зручний хелпер для отримання булевого прапора темної теми
 export const useDark = () => useTheme()[0];
 
 /* базові стилі тексту */
@@ -25,6 +30,7 @@ export const hStyle: React.CSSProperties = {
   fontSize: 20,
   lineHeight: 1.3,
 };
+
 export const pStyle: React.CSSProperties = {
   margin: 0,
   fontFamily: ONEST,
@@ -32,19 +38,36 @@ export const pStyle: React.CSSProperties = {
   fontSize: 16,
   lineHeight: 1.5,
 };
+
 export const smallUnb: React.CSSProperties = {
   fontFamily: UNBOUNDED,
-  fontWeight: 400,
+  fontWeight: 500,
   fontSize: 14,
-  lineHeight: 1.5,
+  lineHeight: 1.35,
 };
 
+/* поле вводу */
+export const inputStyle: React.CSSProperties = {
+  boxSizing: 'border-box',
+  width: '100%',
+  height: 48,
+  borderRadius: 9999,
+  border: 0,
+  outline: 'none',
+  backgroundColor: MINT,
+  color: DARK,
+  padding: '0 20px',
+  fontFamily: UNBOUNDED,
+  fontWeight: 400,
+  fontSize: 16,
+};
 
 /* плавна поява блоків при прокручуванні: прямі діти панелі та елементи з data-reveal
    стартують прозорими й зсунутими вниз, а в межах екрана виїжджають на місце */
-const REVEAL_MS = 220; // як у хедері 
+const REVEAL_MS = 220; // як у хедері
 const REVEAL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
+// анімує появу елементів при потраплянні у в'юпорт через intersectionobserver
 function useScrollReveal(ref: React.RefObject<HTMLElement | null>) {
   useLayoutEffect(() => {
     const root = ref.current;
@@ -95,10 +118,12 @@ export function MPage({ children, overlap }: { children: React.ReactNode; overla
   const [dark, toggle] = useTheme();
   const mainRef = useRef<HTMLElement>(null);
   useScrollReveal(mainRef);
+  // overflow: clip (а не hidden) обрізає виступи без створення власної прокрутки обгортки
   return (
-    <div style={{ backgroundColor: GREEN, minHeight: '100dvh', overflowX: 'hidden', display: 'flex', flexDirection: 'column' }}>
+    <div style={{ backgroundColor: GREEN, overflow: 'clip', display: 'flex', flexDirection: 'column' }}>
       <style>{FONTS}</style>
 
+      {/* перемикач світлої та темної теми над основним контейнером */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '16px 0 18px' }}>
         <span style={{ fontFamily: OPEN_SANS, fontWeight: 700, fontSize: 16, lineHeight: 1, color: MINT }}>
           Темна тема
@@ -135,6 +160,7 @@ export function MPage({ children, overlap }: { children: React.ReactNode; overla
         </button>
       </div>
 
+      {/* основний контент сторінки із заокругленими верхніми кутами */}
       <main
         ref={mainRef}
         style={{
@@ -142,8 +168,7 @@ export function MPage({ children, overlap }: { children: React.ReactNode; overla
           color: dark ? MINT : DARK,
           borderTopLeftRadius: 32,
           borderTopRightRadius: 32,
-          flexGrow: 1,
-          padding: '28px 16px 40px',
+          padding: '28px 16px 28px',
           overflow: overlap ? 'visible' : 'hidden',
           display: 'flex',
           flexDirection: 'column',
@@ -311,22 +336,7 @@ export function RadioRow({ checked, onClick, label }: { checked: boolean; onClic
   );
 }
 
-/* поле вводу */
-export const inputStyle: React.CSSProperties = {
-  boxSizing: 'border-box',
-  width: '100%',
-  height: 48,
-  borderRadius: 9999,
-  border: 0,
-  outline: 'none',
-  backgroundColor: MINT,
-  color: DARK,
-  padding: '0 20px',
-  fontFamily: UNBOUNDED,
-  fontWeight: 400,
-  fontSize: 16,
-};
-
+// підписане текстове поле для мобільних форм
 function Field({
   label,
   value,
@@ -372,11 +382,13 @@ export function MobileRegistrationModal({
   const [touched, setTouched] = useState(false);
   const [apiError, setApiError] = useState('');
 
+  // перевіряємо валідність полів залежно від режиму: реєстрація чи подача ідеї
   const regErrors = isIdeaMode ? {} : validateRegistration(name, group, phone);
-  const ideaError = isIdeaMode && idea.trim().length < 10 ? 'Опишіть ідею детальніше (мінімум 10 символів)' : undefined;
+  const ideaError = isIdeaMode && idea.trim().length < 10 ? 'опишіть ідею детальніше (мінімум 10 символів)' : undefined;
   const hasErrors = Boolean(regErrors.name || regErrors.group || regErrors.phone || ideaError);
   const canSubmit = confirmed && !hasErrors && !loading;
 
+  // закриття модального вікна по клавіші escape
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -385,6 +397,7 @@ export function MobileRegistrationModal({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
+  // відправка заповнених даних та обробка станів завантаження/помилки
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setTouched(true);
@@ -398,7 +411,7 @@ export function MobileRegistrationModal({
       }
       setSent(true);
     } catch {
-      setApiError('Не вдалося зберегти дані. Перевірте підключення до сервера.');
+      setApiError('не вдалося зберегти дані. перевірте підключення до сервера.');
     } finally {
       setLoading(false);
     }
@@ -417,8 +430,8 @@ export function MobileRegistrationModal({
         overflowY: 'auto',
         display: 'flex',
         justifyContent: 'center',
-        alignItems: 'flex-start',
-        padding: '16px 12px 32px',
+        alignItems: 'center',
+        padding: '16px 12px',
       }}
     >
       <div
@@ -444,10 +457,11 @@ export function MobileRegistrationModal({
         </h2>
 
         <div style={{ position: 'relative', backgroundColor: DARK, color: MINT, borderRadius: 28, padding: '56px 16px 22px' }}>
+          {/* кнопка закриття модального вікна */}
           <button
             type="button"
             onClick={onClose}
-            aria-label="Закрити"
+            aria-label="закрити"
             style={{
               position: 'absolute',
               top: 12,
@@ -472,6 +486,7 @@ export function MobileRegistrationModal({
               disabled={sent || loading}
               style={{ border: 0, margin: 0, padding: 0, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14, opacity: sent ? 0.6 : 1 }}
             >
+              {/* набір полів змінюється між формою ідеї та реєстрацією на подію/команду */}
               {isIdeaMode ? (
                 <>
                   <label style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -512,6 +527,7 @@ export function MobileRegistrationModal({
                 </>
               )}
 
+              {/* обов'язкове підтвердження користувача перед надсиланням */}
               <button
                 type="button"
                 role="checkbox"
@@ -582,18 +598,19 @@ export function MobileRegistrationModal({
           </form>
         </div>
 
+        {/* блок подяки після успішної відправки */}
         {sent && (
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               gap: 12,
-              backgroundColor: DARK,
+              backgroundColor: GREEN,
               borderRadius: 28,
               padding: '14px 16px',
             }}
           >
-            <img src={cat} alt="Котик зі знаком оклику" style={{ width: 96, flexShrink: 0, objectFit: 'contain' }} />
+            <img src={cat} alt="котик зі знаком оклику" style={{ width: 96, flexShrink: 0, objectFit: 'contain' }} />
             <p style={{ margin: 0, flex: 1, textAlign: 'left', fontFamily: UNBOUNDED, fontWeight: 700, fontSize: 13, lineHeight: 1.4, color: MINT }}>
               {thanks}
             </p>
@@ -605,11 +622,11 @@ export function MobileRegistrationModal({
   );
 }
 
-/* кінцівка форм «Дякуємо» з котиком */
+/* кінцівка форм "Дякуємо" з котиком */
 export function ThanksCat({ children }: { children: React.ReactNode }) {
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-      <img src={cat} alt="Котик зі знаком оклику" style={{ width: '40%', flexShrink: 0, objectFit: 'contain' }} />
+      <img src={cat} alt="котик зі знаком оклику" style={{ width: '40%', flexShrink: 0, objectFit: 'contain' }} />
       <p style={{ margin: 0, flex: 1, textAlign: 'center', fontFamily: UNBOUNDED, fontWeight: 700, fontSize: 14, lineHeight: 1.4 }}>{children}</p>
     </div>
   );

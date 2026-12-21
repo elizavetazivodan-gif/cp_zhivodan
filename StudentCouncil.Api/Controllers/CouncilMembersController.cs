@@ -5,18 +5,20 @@ using StudentCouncil.Api.Models;
 
 namespace StudentCouncil.Api.Controllers
 {
+    // контролер складу студентської ради
     [Route("api/[controller]")]
     [ApiController]
     public class CouncilMembersController : ControllerBase
     {
         private readonly AppDbContext _context;
-
+       
+        // Dependency Injection контексту БД
         public CouncilMembersController(AppDbContext context)
         {
             _context = context;
         }
 
-        // GET: api/CouncilMembers (список команди за порядковим номером)
+        // GET: api/CouncilMembers — список команди за порядком виводу
         [HttpGet]
         public async Task<ActionResult<IEnumerable<CouncilMember>>> GetCouncilMembers()
         {
@@ -25,7 +27,7 @@ namespace StudentCouncil.Api.Controllers
                 .ToListAsync();
         }
 
-        // POST: api/CouncilMembers (додати члена ради)
+        // POST: api/CouncilMembers — додати учасника ради
         [HttpPost]
         public async Task<ActionResult<CouncilMember>> AddMember(CouncilMember member)
         {
@@ -34,17 +36,18 @@ namespace StudentCouncil.Api.Controllers
             return Ok(member);
         }
 
-        // PUT: api/CouncilMembers/5
+        // PUT: api/CouncilMembers/5 — оновити дані учасника
         [HttpPut("{id}")]
         public async Task<IActionResult> UpdateMember(int id, CouncilMember member)
         {
+            // перевірка збіу Id з маршруту та тіла
             if (id != member.Id) return BadRequest();
             _context.Entry(member).State = EntityState.Modified;
             await _context.SaveChangesAsync();
             return NoContent();
         }
 
-        // DELETE: api/CouncilMembers/5
+        // DELETE: api/CouncilMembers/5 — прибрати учасника зі списку
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteMember(int id)
         {

@@ -1,0 +1,21 @@
+/* підключення tailwindcss v4 */
+@import "tailwindcss";
+
+/* реєструю власні дизайн-токени (кольори та шрифти) у системі тем tailwind */
+@theme {
+  --color-emerald-deep: #005d4b;
+  --color-fresh-mint: #a2e4b8;
+  --font-unbounded: 'Unbounded', sans-serif;
+  --font-sans: 'Open Sans', sans-serif;
+}
+
+/* базові глобальні скидання для кореневих елементів сторінки */
+@layer base {
+  html,
+  body,
+  #root {
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+}
